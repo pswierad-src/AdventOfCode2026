@@ -60,9 +60,9 @@ public class Runner
         var dir = Path.Combine(AppContext.BaseDirectory, "Inputs", $"Day{day}");
 
         Console.WriteLine($"--- Day {day} ---");
-        RunPart("Part 1 example", instance.Part1, Path.Combine(dir, "example.txt"));
+        RunPart("Part 1 example", instance.Part1, Path.Combine(dir, "example1.txt"));
         RunPart("Part 1 input", instance.Part1, Path.Combine(dir, "input.txt"));
-        RunPart("Part 2 example", instance.Part2, Path.Combine(dir, "example.txt"));
+        RunPart("Part 2 example", instance.Part2, Path.Combine(dir, "example2.txt"));
         RunPart("Part 2 input", instance.Part2, Path.Combine(dir, "input.txt"));
     }
 
