@@ -1,12 +1,9 @@
-﻿namespace AdventOfCode2026.Days;
+﻿using AdventOfCode2026.Utils;
+
+namespace AdventOfCode2026.Days;
 
 public class Day10 : IDay
 {
-    private readonly (int dy, int dx)[] _directions =
-    [
-        (-1, 0), (1, 0), (0, -1), (0, 1)
-    ];
-    
     public void Part1(string path)
     {
         var grids = LoadGrids(path).Select(s 
@@ -32,18 +29,67 @@ public class Day10 : IDay
 
     public void Part2(string path)
     {
+        var grids = LoadGrids(path).Select(s 
+            => s.Select(l => l.ToCharArray()).ToArray()).ToList();
         
+        long result = 1;
+        
+        foreach (var grid in grids)
+        {
+            var paths = HandleSyncMaze(grid).Where(p => p.Steps is not null).ToList();
+
+            var groupedPaths = paths.GroupBy(p => p.Start);
+
+            var totalSteps = groupedPaths.Sum(groupedPath 
+                => groupedPath.Min(p => p.Steps!.Count) - 1);
+            
+            result *= totalSteps / paths.Count;
+        }
+        
+        Console.WriteLine($"Minimum instruction required P2 product: {result}");
     }
 
-    private List<Path> HandleMaze(char[][] grid)
+    private static List<Path> HandleSyncMaze(char[][] grid)
     {
-        var robots = FindAll(grid, '@');
-        var ends =  FindAll(grid, 'S');
+        var robots = Maze.FindAll(grid, '@');
+
+        var (previous, directions, goal) = Maze.SyncBreadthFirstSearch(
+            grid,
+            robots,
+            cells => cells.All(c => grid[c.y][c.x] == 'S'));
+
+        if (goal is null)
+            return [];
+
+        var moves = Maze.RebuildPath(previous, Maze.StateKey(robots), goal)
+            .Skip(1)
+            .Select(key => Maze.Directions[directions[key]])
+            .ToList();
+
         var results = new List<Path>();
 
         foreach (var robot in robots)
         {
-            var previous = BreadthFirstSearch(grid, robot);
+            var steps = new List<(int y, int x)> { robot };
+
+            foreach (var move in moves)
+                steps.Add(Maze.MoveAll(grid, [steps[^1]], move)[0]);
+
+            results.Add(new Path(robot, steps[^1], steps));
+        }
+
+        return results;
+    }
+
+    private static List<Path> HandleMaze(char[][] grid)
+    {
+        var robots = Maze.FindAll(grid, '@');
+        var ends =  Maze.FindAll(grid, 'S');
+        var results = new List<Path>();
+
+        foreach (var robot in robots)
+        {
+            var previous = Maze.BreadthFirstSearch(grid, robot);
 
             foreach (var end in ends)
             {
@@ -51,75 +97,12 @@ public class Day10 : IDay
                     robot,
                     end,
                     previous.ContainsKey(end) 
-                        ? RebuildPath(previous, robot, end)
+                        ? Maze.RebuildPath(previous, robot, end)
                         : null));
             }
         }
 
         return results;
-    }
-
-    private List<(int y, int x)> RebuildPath(Dictionary<(int y, int x), (int y, int x)> prev,
-        (int y, int x) start, (int y, int x) end)
-    {
-        var path = new List<(int y, int x)>();
-
-        for (var step = end; step != start; step = prev[step])
-        {
-            path.Add(step);
-        }
-        
-        path.Add(start);
-        path.Reverse();
-        
-        return path;
-    }
-
-    private Dictionary<(int y, int x), (int y, int x)> BreadthFirstSearch(char[][] grid, (int y, int x) start)
-    {
-        var prev = new Dictionary<(int y, int x), (int y, int x)> { [start] = start };
-        var queue = new Queue<(int y, int x)>();
-        queue.Enqueue(start);
-        
-        while (queue.Count > 0)
-        {
-            var currentStep = queue.Dequeue();
-            foreach (var (dy, dx) in _directions)
-            {
-                var ny = currentStep.y + dy;
-                var nx = currentStep.x + dx;
-                
-                if (ny < 0 || ny >= grid.Length || nx < 0 || nx >= grid[ny].Length) 
-                    continue;
-                if (grid[ny][nx] == '#') 
-                    continue;
-                
-                var next = (nr: ny, nc: nx);
-                
-                if (!prev.TryAdd(next, currentStep)) 
-                    continue;
-
-                queue.Enqueue(next);
-            }
-        }
-        return prev;
-    }
-
-
-    private static List<(int y, int x)> FindAll(char[][] grid, char ch)
-    {
-        var list = new List<(int y, int x)>();
-
-        for (var y = 0; y < grid.Length; y++)
-        {
-            for (var x = 0; x < grid[0].Length; x++)
-            {
-                if(grid[y][x] == ch)
-                    list.Add((y, x));
-            }
-        }
-
-        return list;
     }
     
     public record Path((int y, int x) Start, (int y, int x) End, List<(int y, int x)>? Steps);
